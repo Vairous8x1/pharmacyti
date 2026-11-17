@@ -1,0 +1,108 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function admin() { return signedIn() && (request.auth.token.admin == true || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'); }
+    function self(uid) { return signedIn() && request.auth.uid == uid; }
+    function pharmacyMember(pharmacyId) { return signedIn() && exists(/databases/$(database)/documents/pharmacy_users/$(pharmacyId + '_' + request.auth.uid)); }
+    function pharmacyOwner(pharmacyId) { return admin() || pharmacyMember(pharmacyId); }
+
+    match /users/{uid} {
+      allow get: if self(uid) || admin();
+      allow list: if admin();
+      allow create: if self(uid) && request.resource.data.role == 'user' && request.resource.data.coins == 0;
+      allow update: if admin() || (self(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['full_name','phone','avatar_url','updated_at']));
+      allow delete: if admin();
+    }
+
+    match /pharmacies/{pharmacyId} {
+      allow read: if (signedIn() && resource.data.status == 'active') || admin() || pharmacyMember(pharmacyId);
+      allow write: if admin() || pharmacyMember(pharmacyId);
+    }
+    match /pharmacy_users/{membershipId} {
+      allow read: if admin() || (signedIn() && resource.data.user_id == request.auth.uid);
+      allow write: if admin();
+    }
+    match /medicine_categories/{id} {
+      allow read: if signedIn() && (resource.data.status == 'active' || admin());
+      allow write: if admin();
+    }
+    match /medicines/{medicineId} {
+      allow read: if signedIn() && (resource.data.status == 'active' || admin() || pharmacyOwner(resource.data.pharmacy_id));
+      allow create: if signedIn() && (admin() || pharmacyOwner(request.resource.data.pharmacy_id));
+      allow update, delete: if signedIn() && (admin() || pharmacyOwner(resource.data.pharmacy_id));
+    }
+    match /medicine_images/{id} {
+      allow read: if signedIn();
+      allow write: if admin() || (signedIn() && pharmacyOwner(request.resource.data.pharmacy_id));
+    }
+    match /favorites/{id} {
+      allow read, write: if signedIn() && resource.data.user_id == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.user_id == request.auth.uid;
+    }
+    match /cart_items/{id} {
+      allow read, delete: if signedIn() && resource.data.user_id == request.auth.uid;
+      allow create, update: if signedIn() && request.resource.data.user_id == request.auth.uid;
+    }
+    match /orders/{id} {
+      allow read: if signedIn() && (resource.data.user_id == request.auth.uid || admin() || pharmacyMember(resource.data.pharmacy_id));
+      allow create: if false;
+      allow update: if admin() || (signedIn() && pharmacyMember(resource.data.pharmacy_id));
+      allow delete: if admin();
+    }
+    match /order_items/{id} {
+      allow read: if signedIn() && (resource.data.user_id == request.auth.uid || admin() || pharmacyMember(resource.data.pharmacy_id));
+      allow write: if false;
+    }
+    match /wallet_accounts/{id} {
+      allow read: if signedIn() && (resource.data.status == 'active' || admin());
+      allow write: if admin();
+    }
+    match /recharge_requests/{id} {
+      allow read: if signedIn() && (resource.data.user_id == request.auth.uid || admin());
+      allow create: if signedIn() && request.resource.data.user_id == request.auth.uid && request.resource.data.status == 'pending';
+      allow update: if admin();
+      allow delete: if admin();
+    }
+    match /transactions/{id} {
+      allow read: if signedIn() && (resource.data.user_id == request.auth.uid || admin());
+      allow write: if false;
+    }
+    match /complaints/{id} {
+      allow read: if signedIn() && (resource.data.user_id == request.auth.uid || admin());
+      allow create: if signedIn() && request.resource.data.user_id == request.auth.uid;
+      allow update: if admin();
+      allow delete: if admin();
+    }
+    match /notifications/{id} {
+      allow read: if signedIn() && (resource.data.user_id == request.auth.uid || admin());
+      allow update: if signedIn() && resource.data.user_id == request.auth.uid;
+      allow create, delete: if admin();
+    }
+    match /offers/{id} {
+      allow read: if signedIn() && (resource.data.status == 'active' || admin());
+      allow write: if admin();
+    }
+    match /addresses/{id} {
+      allow read, update, delete: if signedIn() && resource.data.user_id == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.user_id == request.auth.uid;
+    }
+    match /sales_reports/{id} {
+      allow read: if admin() || (signedIn() && pharmacyMember(resource.data.pharmacy_id));
+      allow write: if false;
+    }
+    match /settings/{id} {
+      allow read: if signedIn();
+      allow write: if admin();
+    }
+    match /audit_logs/{id} {
+      allow read: if admin();
+      allow write: if false;
+    }
+    match /fcm_tokens/{id} {
+      allow read, write: if signedIn() && resource.data.user_id == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.user_id == request.auth.uid;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

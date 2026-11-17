@@ -1,0 +1,9 @@
+node_modules/
+functions/node_modules/
+.env
+.env.*
+!.env.example
+src/firebase-config.js
+.firebaserc
+.DS_Store
+.vscode/

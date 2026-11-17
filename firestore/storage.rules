@@ -1,0 +1,30 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function admin() { return signedIn() && request.auth.token.admin == true; }
+    function self(uid) { return signedIn() && request.auth.uid == uid; }
+
+    match /avatars/{uid}/{fileName} {
+      allow read: if signedIn();
+      allow write: if self(uid) && request.resource.size < 5 * 1024 * 1024 && request.resource.contentType.matches('image/.*');
+    }
+    match /medicines/{pharmacyId}/{fileName} {
+      allow read: if signedIn();
+      allow write: if signedIn() && (admin() || firestore.get(/databases/(default)/documents/pharmacy_users/$(pharmacyId + '_' + request.auth.uid)).data.user_id == request.auth.uid) && request.resource.size < 10 * 1024 * 1024 && request.resource.contentType.matches('image/.*');
+    }
+    match /payment_proofs/{uid}/{fileName} {
+      allow read: if self(uid) || admin();
+      allow write: if self(uid) && request.resource.size < 10 * 1024 * 1024 && request.resource.contentType.matches('image/.*|application/pdf');
+    }
+    match /complaints/{uid}/{fileName} {
+      allow read: if self(uid) || admin();
+      allow write: if self(uid) && request.resource.size < 10 * 1024 * 1024;
+    }
+    match /pharmacies/{pharmacyId}/{fileName} {
+      allow read: if signedIn();
+      allow write: if admin();
+    }
+    match /{allPaths=**} { allow read, write: if false; }
+  }
+}
