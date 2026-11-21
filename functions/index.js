@@ -3,10 +3,12 @@ const legacyFunctions = require('firebase-functions/v1');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { onDocumentCreated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { defineSecret } = require('firebase-functions/params');
+const jwt = require('jsonwebtoken');
 
 admin.initializeApp();
 const db = admin.firestore();
 const ORS_KEY = defineSecret('OPENROUTESERVICE_API_KEY');
+const IMAGEKIT_PRIVATE_KEY = defineSecret('IMAGEKIT_PRIVATE_KEY');
 const DEFAULT_ADMIN_EMAIL = 'd@pharmcy.com';
 
 async function isAdmin(uid) {
@@ -16,9 +18,27 @@ async function isAdmin(uid) {
   return user.exists && user.data().role === 'admin';
 }
 
+async function isStaff(uid) {
+  const user = await db.doc(`users/${uid}`).get();
+  return user.exists && ['admin', 'pharmacy'].includes(user.data().role);
+}
+
 async function logAudit({ actorId = null, action, collection, documentId, details = {} }) {
   await db.collection('audit_logs').add({ actor_id: actorId, action, collection, document_id: documentId, details, created_at: admin.firestore.FieldValue.serverTimestamp() });
 }
+
+exports.imageKitAuth = onCall({ secrets: [IMAGEKIT_PRIVATE_KEY] }, async (request) => {
+  if (!request.auth || !(await isStaff(request.auth.uid))) throw new HttpsError('permission-denied', 'رفع الصور متاح للمدير والصيدلية الموثقة فقط.');
+  const { uploadPayload, expire = 3600 } = request.data || {};
+  const publicKey = process.env.IMAGEKIT_PUBLIC_KEY || '';
+  const privateKey = IMAGEKIT_PRIVATE_KEY.value();
+  if (!publicKey || !privateKey) throw new HttpsError('failed-precondition', 'لم يتم إعداد مفاتيح ImageKit في Functions.');
+  if (!uploadPayload || typeof uploadPayload.fileName !== 'string' || typeof uploadPayload.folder !== 'string') throw new HttpsError('invalid-argument', 'بيانات رفع الصورة غير مكتملة.');
+  const safeExpire = Math.min(3600, Math.max(60, Number(expire) || 3600));
+  const token = jwt.sign(uploadPayload, privateKey, { expiresIn: safeExpire, header: { alg: 'HS256', typ: 'JWT', kid: publicKey } });
+  await logAudit({ actorId: request.auth.uid, action: 'imagekit_auth_issued', collection: 'imagekit', documentId: request.auth.uid, details: { file_name: uploadPayload.fileName } });
+  return { token };
+});
 
 exports.onUserCreated = legacyFunctions.auth.user().onCreate(async (user) => {
   const isDefaultAdmin = (user.email || '').toLowerCase() === DEFAULT_ADMIN_EMAIL;

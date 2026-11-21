@@ -1,10 +1,8 @@
-// انسخ هذا الملف إلى src/firebase-config.js ثم استبدل القيم من Firebase Console.
-// لا تضع Service Account أو مفتاح OpenRouteService هنا.
 export const firebaseConfig = {
-  apiKey: 'REPLACE_WITH_FIREBASE_WEB_API_KEY',
-  authDomain: 'REPLACE_WITH_FIREBASE_PROJECT_ID.firebaseapp.com',
-  projectId: 'REPLACE_WITH_FIREBASE_PROJECT_ID',
-  storageBucket: 'REPLACE_WITH_FIREBASE_STORAGE_BUCKET',
-  messagingSenderId: 'REPLACE_WITH_FIREBASE_MESSAGING_SENDER_ID',
-  appId: 'REPLACE_WITH_FIREBASE_APP_ID'
+  apiKey: 'AIzaSyDicIXjJ5soYzoytrivcIq1JCRGyMpFKFo',
+  authDomain: 'pharmacyti.firebaseapp.com',
+  projectId: 'pharmacyti',
+  storageBucket: 'pharmacyti.firebasestorage.app',
+  messagingSenderId: '309992078709',
+  appId: '1:309992078709:web:40ffa8850f4ff1c6e7a73c'
 };
