@@ -13,7 +13,7 @@
 | Messaging sender ID | `309992078709` |
 | Firebase App ID | `1:309992078709:web:40ffa8850f4ff1c6e7a73c` |
 
-إعدادات Web SDK موجودة في `src/firebase-config.js`. هذه القيم مخصصة لتطبيق الويب وليست مفاتيح Service Account. لا تضع أي Service Account أو مفتاح OpenRouteService داخل الواجهة.
+إعدادات Web SDK موجودة في `src/firebase-config.js` ومضمنة كي لا تتوقف المعاينة بسبب ملف إعداد مفقود. هذه القيم مخصصة لتطبيق الويب وليست مفاتيح Service Account. لا تضع أي Service Account أو مفتاح OpenRouteService داخل الواجهة.
 
 ## روابط المشروع
 

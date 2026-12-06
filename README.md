@@ -1,6 +1,6 @@
 # صيدليتي — PHARMACYTI
 
-منصة ويب/PWA عربية بواجهة HTML5 وCSS3 وJavaScript متصلة بمشروع Firebase `pharmacyti`. النسخة الحالية لا تستخدم بيانات وهمية؛ عند غياب إعداد Firebase تعرض شاشة ربط واضحة.
+منصة ويب/PWA عربية بواجهة HTML5 وCSS3 وJavaScript متصلة بمشروع Firebase `pharmacyti`. لا تستخدم النسخة بيانات وهمية؛ عند غياب إعداد Firebase تعرض شاشة ربط واضحة.
 
 ## التشغيل المحلي
 
@@ -21,7 +21,7 @@ npm run build
 
 ## ربط Firebase
 
-انسخ `src/firebase-config.js.example` إلى `src/firebase-config.js`، ثم ضع قيم Web App الحقيقية من Firebase Console. أنشئ `.firebaserc` من `.firebaserc.example`. تفاصيل الخدمات والقواعد وأوامر النشر في `docs/FIREBASE_SETUP_AR.md`.
+إعداد Web App العام موجود في `src/firebase-config.js` حتى تعمل المعاينة والبناء مباشرة. هذه القيم ليست Service Account ولا مفتاحاً خاصاً؛ حماية البيانات تعتمد على Authentication وقواعد Firestore. أنشئ `.firebaserc` من `.firebaserc.example` عند النشر. تفاصيل الخدمات والقواعد وأوامر النشر في `docs/FIREBASE_SETUP_AR.md`.
 
 بعد تجهيز المشروع، وبعد تسجيل الدخول إلى Firebase CLI، يمكن نشر القواعد والفهارس والوظائف:
 

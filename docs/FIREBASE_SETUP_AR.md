@@ -1,8 +1,8 @@
 # ربط صيدليتي بمشروع Firebase مجاني
 
-## ما ترسله غداً
+## إعداد Web App
 
-من Firebase Console افتح **Project settings > Your apps > Web app**، ثم أرسل ملف الإعداد أو القيم التالية: `apiKey`, `authDomain`, `projectId`, `storageBucket`, `messagingSenderId`, `appId`. لا ترسل Service Account private key أو كلمة مرور.
+إعداد Web App العام موجود بالفعل في `src/firebase-config.js` حتى تعمل المعاينة والبناء دون شاشة بيضاء. قيم `apiKey` و`authDomain` و`projectId` و`storageBucket` و`messagingSenderId` و`appId` مخصصة للمتصفح وليست Service Account. لا ترسل Service Account private key أو كلمة مرور.
 
 اختر اسماً لحزمة Android لاحقاً إذا رغبت بتغليف PWA عبر Capacitor. هذا الإصدار يعمل كويب/PWA أولاً.
 
@@ -12,7 +12,7 @@
 
 ## وضع الإعداد في المشروع
 
-انسخ `src/firebase-config.js.example` إلى `src/firebase-config.js` والصق القيم الحقيقية. الملف مستثنى من Git بواسطة `.gitignore`.
+يبقى `src/firebase-config.js.example` قالباً مرجعياً، بينما يستخدم التطبيق `src/firebase-config.js` الموجود في المشروع. لا تضع Service Account أو مفاتيح Functions الخاصة داخل هذا الملف.
 
 أنشئ `.firebaserc` من `.firebaserc.example` واستبدل `REPLACE_WITH_FIREBASE_PROJECT_ID` بمعرف المشروع. ثبّت Firebase CLI ثم نفّذ:
 
