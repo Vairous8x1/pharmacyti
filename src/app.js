@@ -112,7 +112,7 @@ function shellTemplate() {
       <div class="sidebar-foot"><button class="nav-item" id="logout-button"><span class="icon">↪</span><span>تسجيل الخروج</span></button></div>
     </aside>
     <section class="main-area">
-      <header class="topbar"><div class="topbar-title"><h1>${pageTitle()}</h1><p>${state.profile?.full_name ? `مرحباً ${escapeHtml(state.profile.full_name)} — ${roleName()}` : roleName()}</p></div><div class="top-actions"><button class="icon-btn" id="theme-toggle" title="تبديل الوضع">${state.theme === 'dark' ? '☼' : '◐'}</button><button class="icon-btn" data-route="cart" title="السلة">${state.cart.length ? `◌ ${state.cart.length}` : '◌'}</button><div class="avatar">${escapeHtml(initials(state.profile))}</div></div></header>
+    <header class="topbar"><div class="topbar-title"><h1>${pageTitle()}</h1><p>${state.profile?.full_name ? `مرحباً ${escapeHtml(state.profile.full_name)} — ${roleName()}` : roleName()}</p></div><div class="top-actions"><button class="icon-btn" id="theme-toggle" title="تبديل الوضع" aria-label="تبديل الوضع">${state.theme === 'dark' ? '☼' : '◐'}</button><button class="icon-btn" data-route="cart" title="السلة" aria-label="السلة">${state.cart.length ? `◌ ${state.cart.length}` : '◌'}</button><button class="icon-btn logout-top" id="top-logout-button" title="تسجيل الخروج" aria-label="تسجيل الخروج">↪</button><div class="avatar">${escapeHtml(initials(state.profile))}</div></div></header>
       <main id="page-outlet" class="content"></main>
     </section>
   </div>`;
@@ -121,6 +121,7 @@ function shellTemplate() {
 function bindShell() {
   $$('[data-route]').forEach((button) => button.addEventListener('click', () => navigate(button.dataset.route)));
   $('#logout-button')?.addEventListener('click', () => signOut(auth));
+  $('#top-logout-button')?.addEventListener('click', () => signOut(auth));
   $('#theme-toggle')?.addEventListener('click', () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('pharmacyti-theme', state.theme); document.documentElement.dataset.theme = state.theme; render(); });
   $$('.nav-item[data-route]').forEach((button) => button.classList.toggle('active', button.dataset.route === state.route));
 }
