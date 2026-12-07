@@ -1,1 +1,0 @@
-{"routes":[{"path":"/","title":"الرئيسية"},{"path":"/login","title":"تسجيل الدخول"},{"path":"/register","title":"إنشاء حساب"},{"path":"/dashboard","title":"لوحة التحكم"},{"path":"/medicines","title":"الأدوية"},{"path":"/orders","title":"الطلبات"},{"path":"/wallet","title":"المحفظة"},{"path":"/admin","title":"الإدارة"},{"path":"/pharmacy","title":"الصيدلية"}]}
