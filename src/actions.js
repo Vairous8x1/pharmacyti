@@ -31,9 +31,9 @@ export async function toggleFavorite(uid, medicineId, active) {
   else await deleteDoc(doc(db, 'favorites', id));
 }
 
-export async function createOrder() {
+export async function createOrder(deliveryLocation) {
   if (!functions) throw new Error('FIREBASE_NOT_CONFIGURED');
-  return httpsCallable(functions, 'createOrder')({});
+  return httpsCallable(functions, 'createOrder')({ deliveryLocation });
 }
 
 export async function createComplaint(payload) {

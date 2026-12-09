@@ -26,7 +26,7 @@ firebase deploy --only firestore:rules,firestore:indexes,storage,functions
 firebase deploy --only hosting
 ```
 
-قبل نشر Functions، اضبط مفتاح OpenRouteService الجديد كسرّ خارج الكود. المفتاح القديم الموجود في الملف المرسل مكشوف ويجب إلغاؤه/تدويره، ولا تضع أي مفتاح جديد في `src/`.
+الموقع لا يحتاج إلى خدمة مسارات أو مفتاح خارجي. عند تأكيد الطلب يطلب التطبيق إذن الموقع ويرسل إحداثيات النقطة الحالية فقط.
 
 ## المدير الافتراضي
 
@@ -40,4 +40,3 @@ firebase deploy --only hosting
 - Firestore: `https://console.firebase.google.com/project/YOUR_PROJECT_ID/firestore`
 - Storage: `https://console.firebase.google.com/project/YOUR_PROJECT_ID/storage`
 - Cloud Messaging: `https://console.firebase.google.com/project/YOUR_PROJECT_ID/settings/cloudmessaging`
-- OpenRouteService: `https://openrouteservice.org/dev/#/home`

@@ -8,16 +8,16 @@
 - البناء: Vite مع إخراج ثابت إلى `dist/`، قابل للتغليف لاحقاً كتطبيق Android عبر Capacitor/PWA.
 - الخلفية: Firebase Authentication وCloud Firestore وFirebase Storage وFirebase Cloud Messaging وCloud Functions.
 - الصلاحيات: Custom Claims للأدوار، قواعد Firestore وStorage، تحقق ملكية، وتدقيق عبر Cloud Functions.
-- الخرائط: OpenStreetMap وLeaflet للعرض، وOpenRouteService من Cloud Functions فقط لحماية المفتاح.
+- الموقع: يطلب التطبيق إذن الموقع عند تأكيد كل طلب، ويرسل إحداثيات النقطة الحالية فقط دون تتبع أو حساب مسافة.
 - البيانات: collections وعلاقات مرجعية موثقة في `firestore/`؛ لا توجد قاعدة بيانات أخرى.
 
 ## البنية
 - `index.html`: نقطة دخول التطبيق.
 - `src/`: الحالة، Firebase، المصادقة، التنقل، الصفحات، والخدمات.
-- `public/`: manifest وservice worker وملف تعريف المسارات.
+- `public/`: manifest وservice worker.
 - `src/firebase-config.js`: إعداد Web App العام اللازم للبناء والمعاينة، دون Service Account أو مفاتيح خاصة.
 - `firestore/`: القواعد والفهارس ومخطط البيانات.
-- `functions/`: وظائف الخلفية الآمنة للطلبات والعملات والإشعارات والمسارات والتدقيق.
+- `functions/`: وظائف الخلفية الآمنة للطلبات والعملات والإشعارات والتدقيق.
 - `docs/`: خطوات إعداد Firebase المجانية، النشر، والتغليف إلى Android.
 
 ## التصميم
@@ -41,7 +41,7 @@
 - **لون العلامة:** `#0F8A78` زمرد صيدلي مميز.
 
 ## الأمان والتكلفة
-تستخدم الخدمات المجانية المتاحة في Firebase ضمن حدودها. لا يوضع Service Account أو مفتاح OpenRouteService في الواجهة أو المستودع. مفاتيح OpenRouteService تكون في Cloud Functions secrets. يجب تدوير المفتاح المكشوف سابقاً.
+تستخدم الخدمات المجانية المتاحة في Firebase ضمن حدودها. لا يوضع Service Account أو مفاتيح خاصة في الواجهة أو المستودع. الصور ترفع مباشرة إلى Firebase Storage من داخل التطبيق وفق قواعد الصلاحيات.
 
 ## مسار البناء والتسليم
 1. تشغيل الواجهة محلياً مع إعداد Web App العام الموجود في المشروع، دون أسرار خاصة.

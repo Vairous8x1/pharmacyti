@@ -2,13 +2,9 @@ const admin = require('firebase-admin');
 const legacyFunctions = require('firebase-functions/v1');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { onDocumentCreated, onDocumentWritten } = require('firebase-functions/v2/firestore');
-const { defineSecret } = require('firebase-functions/params');
-const jwt = require('jsonwebtoken');
 
 admin.initializeApp();
 const db = admin.firestore();
-const ORS_KEY = defineSecret('OPENROUTESERVICE_API_KEY');
-const IMAGEKIT_PRIVATE_KEY = defineSecret('IMAGEKIT_PRIVATE_KEY');
 const DEFAULT_ADMIN_EMAIL = 'd@pharmcy.com';
 
 async function isAdmin(uid) {
@@ -18,27 +14,9 @@ async function isAdmin(uid) {
   return user.exists && user.data().role === 'admin';
 }
 
-async function isStaff(uid) {
-  const user = await db.doc(`users/${uid}`).get();
-  return user.exists && ['admin', 'pharmacy'].includes(user.data().role);
-}
-
 async function logAudit({ actorId = null, action, collection, documentId, details = {} }) {
   await db.collection('audit_logs').add({ actor_id: actorId, action, collection, document_id: documentId, details, created_at: admin.firestore.FieldValue.serverTimestamp() });
 }
-
-exports.imageKitAuth = onCall({ secrets: [IMAGEKIT_PRIVATE_KEY] }, async (request) => {
-  if (!request.auth || !(await isStaff(request.auth.uid))) throw new HttpsError('permission-denied', 'رفع الصور متاح للمدير والصيدلية الموثقة فقط.');
-  const { uploadPayload, expire = 3600 } = request.data || {};
-  const publicKey = process.env.IMAGEKIT_PUBLIC_KEY || '';
-  const privateKey = IMAGEKIT_PRIVATE_KEY.value();
-  if (!publicKey || !privateKey) throw new HttpsError('failed-precondition', 'لم يتم إعداد مفاتيح ImageKit في Functions.');
-  if (!uploadPayload || typeof uploadPayload.fileName !== 'string' || typeof uploadPayload.folder !== 'string') throw new HttpsError('invalid-argument', 'بيانات رفع الصورة غير مكتملة.');
-  const safeExpire = Math.min(3600, Math.max(60, Number(expire) || 3600));
-  const token = jwt.sign(uploadPayload, privateKey, { expiresIn: safeExpire, header: { alg: 'HS256', typ: 'JWT', kid: publicKey } });
-  await logAudit({ actorId: request.auth.uid, action: 'imagekit_auth_issued', collection: 'imagekit', documentId: request.auth.uid, details: { file_name: uploadPayload.fileName } });
-  return { token };
-});
 
 exports.onUserCreated = legacyFunctions.auth.user().onCreate(async (user) => {
   const isDefaultAdmin = (user.email || '').toLowerCase() === DEFAULT_ADMIN_EMAIL;
@@ -54,6 +32,10 @@ exports.onUserCreated = legacyFunctions.auth.user().onCreate(async (user) => {
 exports.createOrder = onCall(async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'يجب تسجيل الدخول.');
   const uid = request.auth.uid;
+  const location = request.data?.deliveryLocation || {};
+  const latitude = Number(location.latitude);
+  const longitude = Number(location.longitude);
+  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) throw new HttpsError('invalid-argument', 'يجب السماح بالموقع لإرسال الطلب.');
   const cartSnapshot = await db.collection('cart_items').where('user_id', '==', uid).get();
   if (cartSnapshot.empty) throw new HttpsError('failed-precondition', 'السلة فارغة.');
   const cart = cartSnapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
@@ -85,7 +67,7 @@ exports.createOrder = onCall(async (request) => {
     if (Number(user.coins || 0) < total) throw new HttpsError('failed-precondition', 'رصيد العملات غير كافٍ.');
     transaction.update(userRef, { coins: admin.firestore.FieldValue.increment(-total), updated_at: admin.firestore.FieldValue.serverTimestamp() });
     orderItems.forEach((item, index) => transaction.update(itemRefs[index], { stock: admin.firestore.FieldValue.increment(-item.quantity), updated_at: admin.firestore.FieldValue.serverTimestamp() }));
-    transaction.set(orderRef, { user_id: uid, pharmacy_id: pharmacyId, items: orderItems, total_coins: total, status: 'pending', created_at: admin.firestore.FieldValue.serverTimestamp(), updated_at: admin.firestore.FieldValue.serverTimestamp() });
+    transaction.set(orderRef, { user_id: uid, pharmacy_id: pharmacyId, items: orderItems, total_coins: total, status: 'pending', delivery_location: { latitude, longitude }, created_at: admin.firestore.FieldValue.serverTimestamp(), updated_at: admin.firestore.FieldValue.serverTimestamp() });
     cart.forEach((item) => transaction.delete(db.doc(`cart_items/${item.id}`)));
     transaction.set(db.collection('transactions').doc(), { user_id: uid, type: 'purchase', amount: -total, reference_id: orderRef.id, created_at: admin.firestore.FieldValue.serverTimestamp() });
   });
@@ -116,20 +98,6 @@ exports.approveRechargeRequest = onCall(async (request) => {
   });
   await logAudit({ actorId: request.auth.uid, action: approve ? 'recharge_approved' : 'recharge_rejected', collection: 'recharge_requests', documentId: requestId });
   return { ok: true };
-});
-
-exports.routeOrder = onCall({ secrets: [ORS_KEY] }, async (request) => {
-  if (!request.auth) throw new HttpsError('unauthenticated', 'يجب تسجيل الدخول.');
-  const { orderId, start, end } = request.data || {};
-  if (!orderId || !Array.isArray(start) || !Array.isArray(end)) throw new HttpsError('invalid-argument', 'إحداثيات المسار غير مكتملة.');
-  const key = ORS_KEY.value();
-  if (!key) throw new HttpsError('failed-precondition', 'لم يتم إعداد مفتاح OpenRouteService في أسرار Functions.');
-  const response = await fetch('https://api.openrouteservice.org/v2/directions/driving-car/geojson', { method: 'POST', headers: { Authorization: key, 'Content-Type': 'application/json' }, body: JSON.stringify({ coordinates: [start, end] }) });
-  if (!response.ok) throw new HttpsError('unavailable', 'تعذر حساب المسار حالياً.');
-  const result = await response.json();
-  const summary = result.features?.[0]?.properties?.summary || {};
-  await db.doc(`orders/${orderId}`).update({ route_geojson: result, distance_km: Number(summary.distance || 0) / 1000, duration_minutes: Number(summary.duration || 0) / 60, updated_at: admin.firestore.FieldValue.serverTimestamp() });
-  return { distanceKm: Number(summary.distance || 0) / 1000, durationMinutes: Number(summary.duration || 0) / 60, route: result };
 });
 
 exports.notifyOrderCreated = onDocumentCreated('orders/{orderId}', async (event) => {
