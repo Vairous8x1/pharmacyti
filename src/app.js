@@ -1,12 +1,12 @@
 import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, updateProfile, getAuth as getSecondaryAuth } from 'firebase/auth';
-import { addDoc, collection, deleteDoc, doc, getDocs, increment, limit, orderBy, query, runTransaction, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 import { getDownloadURL, ref as storageRef, uploadBytes } from 'firebase/storage';
 import { auth, db, firebaseReady } from './firebase.js';
 import { storage } from './firebase.js';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { firebaseConfig } from './firebase-config.js';
 import { getProfile, listCategories, listMedicines } from './data.js';
-import { addCartItem, createComplaint, createOrder, getCart, getFavorites, removeCartItem, toggleFavorite } from './actions.js';
+import { addCartItem, approveRecharge, createComplaint, createOrder, getCart, getFavorites, removeCartItem, toggleFavorite } from './actions.js';
 import { $, $$, dateText, emptyState, escapeHtml, money, setupNotice, statusBadge, toast } from './ui.js';
 
 const state = {
@@ -36,7 +36,8 @@ const MAX_STORAGE_FILE_BYTES = 10 * 1024 * 1024;
 async function uploadAppFile(file, pathPrefix) {
   if (!storage) throw new Error('التخزين غير مهيأ في Firebase.');
   if (!file || !file.size) throw new Error('اختر ملفاً أولاً.');
-  if (file.size > MAX_STORAGE_FILE_BYTES) throw new Error('حجم الملف يتجاوز 10MB.');
+  const maxBytes = pathPrefix.startsWith('avatars/') ? 5 * 1024 * 1024 : MAX_STORAGE_FILE_BYTES;
+  if (file.size > maxBytes) throw new Error(`حجم الملف يتجاوز ${maxBytes / (1024 * 1024)}MB.`);
   const safeName = file.name.replace(/[^\w.\-\u0600-\u06ff ]/g, '-').slice(0, 100) || 'file';
   const path = `${pathPrefix}/${Date.now()}-${safeName}`;
   const objectRef = storageRef(storage, path);
@@ -217,8 +218,8 @@ async function renderWallet(outlet) {
   const walletSnapshot = await getDocs(query(collection(db, 'wallet_accounts'), where('status', '==', 'active'), orderBy('name')));
   const requests = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
   const wallets = walletSnapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
-  outlet.innerHTML = `<div class="section-head"><div><h2>المحفظة والعملات</h2><p>لا يمكن شراء دواء دون رصيد كافٍ.</p></div></div><div class="grid grid-2"><div class="card stat-card"><div class="stat-head"><span>الرصيد الحالي</span><span>◇</span></div><div class="stat-value">${money(state.profile?.coins)} عملة</div><div class="stat-note">يُحدّث تلقائياً بعد موافقة المدير.</div></div><section class="card" style="padding:22px"><h2 style="margin-top:0;font:700 1.1rem Tajawal">طلب شحن</h2><form id="recharge-form" class="form-grid"><div class="field"><label>المحفظة المستخدمة</label><select name="walletId" required><option value="">اختر المحفظة</option>${wallets.map((wallet) => `<option value="${escapeHtml(wallet.id)}">${escapeHtml(wallet.name || wallet.provider || wallet.id)} — ${escapeHtml(wallet.account_number || '')}</option>`).join('')}</select></div><div class="field"><label>المبلغ بالعملات</label><input name="amount" type="number" min="1" required /></div><div class="field"><label>رقم العملية</label><input name="reference" required /></div><div class="field"><label>إثبات التحويل</label><input name="proofFile" type="file" accept="image/*,application/pdf" required /><small>اختر صورة أو PDF من جهازك، وسيُرفع داخل التطبيق بشكل آمن.</small></div><button class="button" type="submit">إرسال طلب الشحن</button></form></section></div><div class="section-head"><div><h2>طلبات الشحن السابقة</h2><p>حالة كل طلب مرتبطة بمراجعة المدير.</p></div></div><div class="card">${requests.length ? `<div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>المبلغ</th><th>رقم العملية</th><th>الحالة</th></tr></thead><tbody>${requests.map((item) => `<tr><td>${dateText(item.created_at)}</td><td>${money(item.amount)} عملة</td><td>${escapeHtml(item.reference)}</td><td>${statusBadge(item.status)}</td></tr>`).join('')}</tbody></table></div>` : emptyState('لا توجد طلبات شحن', 'أرسل أول طلب شحن بعد التحويل إلى محفظة معتمدة.', '◇')}</div>`;
-  $('#recharge-form').addEventListener('submit', async (event) => { event.preventDefault(); const data = new FormData(event.currentTarget); const button = event.currentTarget.querySelector('button[type="submit"]'); button.disabled = true; try { const proof = await uploadAppFile(data.get('proofFile'), `payment_proofs/${state.user.uid}`); await addDoc(collection(db, 'recharge_requests'), { user_id: state.user.uid, wallet_id: data.get('walletId'), amount: Number(data.get('amount')), reference: data.get('reference'), proof_url: proof.url, proof_path: proof.path, status: 'pending', created_at: serverTimestamp() }); toast('تم رفع الإثبات وإرسال طلب الشحن للمراجعة.'); renderWallet(outlet); } catch (error) { toast(errorText(error), 'error'); button.disabled = false; } });
+  outlet.innerHTML = `<div class="section-head"><div><h2>المحفظة والعملات</h2><p>لا يمكن شراء دواء دون رصيد كافٍ.</p></div></div><div class="grid grid-2"><div class="card stat-card"><div class="stat-head"><span>الرصيد الحالي</span><span>◇</span></div><div class="stat-value">${money(state.profile?.coins)} عملة</div><div class="stat-note">يُحدّث تلقائياً بعد موافقة المدير.</div></div><section class="card" style="padding:22px"><h2 style="margin-top:0;font:700 1.1rem Tajawal">طلب شحن</h2><form id="recharge-form" class="form-grid"><div class="field"><label>المحفظة المستخدمة</label><select name="walletId" required><option value="">اختر المحفظة</option>${wallets.map((wallet) => `<option value="${escapeHtml(wallet.id)}">${escapeHtml(wallet.name || wallet.provider || wallet.id)} — ${escapeHtml(wallet.account_number || '')}</option>`).join('')}</select></div><div class="field"><label>المبلغ بالعملات</label><input name="amount" type="number" min="1" max="1000000" step="1" required /></div><div class="field"><label>رقم العملية</label><input name="reference" maxlength="120" required /></div><div class="field"><label>إثبات التحويل</label><input name="proofFile" type="file" accept="image/*,application/pdf" required /><small>اختر صورة أو PDF من جهازك، وسيُرفع داخل التطبيق بشكل آمن.</small></div><button class="button" type="submit">إرسال طلب الشحن</button></form></section></div><div class="section-head"><div><h2>طلبات الشحن السابقة</h2><p>حالة كل طلب مرتبطة بمراجعة المدير.</p></div></div><div class="card">${requests.length ? `<div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>المبلغ</th><th>رقم العملية</th><th>الحالة</th></tr></thead><tbody>${requests.map((item) => `<tr><td>${dateText(item.created_at)}</td><td>${money(item.amount)} عملة</td><td>${escapeHtml(item.reference)}</td><td>${statusBadge(item.status)}</td></tr>`).join('')}</tbody></table></div>` : emptyState('لا توجد طلبات شحن', 'أرسل أول طلب شحن بعد التحويل إلى محفظة معتمدة.', '◇')}</div>`;
+  $('#recharge-form').addEventListener('submit', async (event) => { event.preventDefault(); const data = new FormData(event.currentTarget); const button = event.currentTarget.querySelector('button[type="submit"]'); button.disabled = true; try { const amount = Number(data.get('amount')); const reference = String(data.get('reference') || '').trim(); if (!Number.isInteger(amount) || amount < 1 || amount > 1000000 || !reference || reference.length > 120) throw new Error('أدخل مبلغاً صحيحاً ورقم عملية صالحاً.'); const proof = await uploadAppFile(data.get('proofFile'), `payment_proofs/${state.user.uid}`); await addDoc(collection(db, 'recharge_requests'), { user_id: state.user.uid, wallet_id: data.get('walletId'), amount, reference, proof_url: proof.url, proof_path: proof.path, status: 'pending', created_at: serverTimestamp() }); toast('تم رفع الإثبات وإرسال طلب الشحن للمراجعة.'); renderWallet(outlet); } catch (error) { toast(errorText(error), 'error'); button.disabled = false; } });
 }
 
 async function renderProfile(outlet) {
@@ -334,17 +335,7 @@ async function syncMembership(uid, pharmacyId, role) {
 }
 
 async function processRecharge(requestId, approve) {
-  const rechargeRef = doc(db, 'recharge_requests', requestId);
-  const status = approve ? 'approved' : 'rejected';
-  let recharge;
-  await runTransaction(db, async (transaction) => {
-    const rechargeSnapshot = await transaction.get(rechargeRef);
-    recharge = rechargeSnapshot.exists() ? rechargeSnapshot.data() : null;
-    if (!recharge || recharge.status !== 'pending') throw new Error('طلب الشحن غير موجود أو تمت معالجته سابقاً.');
-    transaction.update(rechargeRef, { status, reviewed_by: state.user.uid, reviewed_at: serverTimestamp(), review_reason: approve ? '' : 'تم رفض الطلب من الإدارة.' });
-    if (approve) transaction.update(doc(db, 'users', recharge.user_id), { coins: increment(Number(recharge.amount) || 0), updated_at: serverTimestamp() });
-  });
-  await addDoc(collection(db, 'notifications'), { user_id: recharge.user_id, type: 'recharge', title: approve ? 'تمت الموافقة على الشحن' : 'تم رفض طلب الشحن', body: approve ? `تمت إضافة ${recharge.amount} عملة إلى رصيدك.` : 'يرجى مراجعة بيانات التحويل.', read: false, created_at: serverTimestamp() });
+  await approveRecharge(requestId, approve, approve ? '' : 'تم رفض الطلب من الإدارة.');
 }
 
 async function saveAdminForm(form, collectionName, fieldMap) {

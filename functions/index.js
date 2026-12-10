@@ -85,16 +85,25 @@ exports.approveRechargeRequest = onCall(async (request) => {
     if (!rechargeSnapshot.exists) throw new HttpsError('not-found', 'طلب الشحن غير موجود.');
     const recharge = rechargeSnapshot.data();
     if (recharge.status !== 'pending') throw new HttpsError('failed-precondition', 'تمت معالجة الطلب سابقاً.');
-    const userRef = db.doc(`users/${recharge.user_id}`);
-    const userSnapshot = await transaction.get(userRef);
-    if (!userSnapshot.exists) throw new HttpsError('not-found', 'المستخدم غير موجود.');
-    const status = approve ? 'approved' : 'rejected';
-    transaction.update(rechargeRef, { status, reviewed_by: request.auth.uid, reviewed_at: admin.firestore.FieldValue.serverTimestamp(), review_reason: reason });
-    if (approve) {
-      transaction.update(userRef, { coins: admin.firestore.FieldValue.increment(Number(recharge.amount) || 0), updated_at: admin.firestore.FieldValue.serverTimestamp() });
-      transaction.set(db.collection('transactions').doc(), { user_id: recharge.user_id, type: 'recharge', amount: Number(recharge.amount) || 0, reference_id: requestId, created_at: admin.firestore.FieldValue.serverTimestamp() });
+    const amount = Number(recharge.amount);
+    const proofPath = String(recharge.proof_path || '');
+    const proofPrefix = `payment_proofs/${recharge.user_id}/`;
+    if (!Number.isInteger(amount) || amount <= 0 || amount > 1000000 || !recharge.wallet_id || !recharge.reference || !recharge.proof_url || !proofPath.startsWith(proofPrefix) || proofPath === proofPrefix) {
+      throw new HttpsError('failed-precondition', 'بيانات طلب الشحن غير صالحة أو إثبات التحويل غير مكتمل.');
     }
-    transaction.set(db.collection('notifications').doc(), { user_id: recharge.user_id, type: 'recharge', title: approve ? 'تمت الموافقة على الشحن' : 'تم رفض طلب الشحن', body: approve ? `تمت إضافة ${recharge.amount} عملة إلى رصيدك.` : reason || 'يرجى مراجعة بيانات التحويل.', read: false, created_at: admin.firestore.FieldValue.serverTimestamp() });
+    const userRef = db.doc(`users/${recharge.user_id}`);
+    const walletRef = db.doc(`wallet_accounts/${recharge.wallet_id}`);
+    const userSnapshot = await transaction.get(userRef);
+    const walletSnapshot = await transaction.get(walletRef);
+    if (!userSnapshot.exists) throw new HttpsError('not-found', 'المستخدم غير موجود.');
+    if (!walletSnapshot.exists || walletSnapshot.data().status !== 'active') throw new HttpsError('failed-precondition', 'المحفظة غير موجودة أو غير نشطة.');
+    const status = approve ? 'approved' : 'rejected';
+    transaction.update(rechargeRef, { status, reviewed_by: request.auth.uid, reviewed_at: admin.firestore.FieldValue.serverTimestamp(), review_reason: String(reason || '').slice(0, 500) });
+    if (approve) {
+      transaction.update(userRef, { coins: admin.firestore.FieldValue.increment(amount), updated_at: admin.firestore.FieldValue.serverTimestamp() });
+      transaction.set(db.collection('transactions').doc(), { user_id: recharge.user_id, type: 'recharge', amount, reference_id: requestId, created_at: admin.firestore.FieldValue.serverTimestamp() });
+    }
+    transaction.set(db.collection('notifications').doc(), { user_id: recharge.user_id, type: 'recharge', title: approve ? 'تمت الموافقة على الشحن' : 'تم رفض طلب الشحن', body: approve ? `تمت إضافة ${amount} عملة إلى رصيدك.` : String(reason || 'يرجى مراجعة بيانات التحويل.').slice(0, 500), read: false, created_at: admin.firestore.FieldValue.serverTimestamp() });
   });
   await logAudit({ actorId: request.auth.uid, action: approve ? 'recharge_approved' : 'recharge_rejected', collection: 'recharge_requests', documentId: requestId });
   return { ok: true };

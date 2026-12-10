@@ -2,11 +2,11 @@
   "name": "pharmacyti-functions",
   "description": "Secure Firebase functions for Pharmacyti",
   "private": true,
-  "engines": { "node": "20" },
+  "engines": { "node": "22" },
   "main": "index.js",
   "scripts": { "lint": "node --check index.js" },
   "dependencies": {
-    "firebase-admin": "^13.0.1",
-    "firebase-functions": "^6.1.0"
+    "firebase-admin": "^14.6.0",
+    "firebase-functions": "^7.4.0"
   }
 }

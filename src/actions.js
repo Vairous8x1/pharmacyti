@@ -36,6 +36,11 @@ export async function createOrder(deliveryLocation) {
   return httpsCallable(functions, 'createOrder')({ deliveryLocation });
 }
 
+export async function approveRecharge(requestId, approve, reason = '') {
+  if (!functions) throw new Error('FIREBASE_NOT_CONFIGURED');
+  return httpsCallable(functions, 'approveRechargeRequest')({ requestId, approve, reason });
+}
+
 export async function createComplaint(payload) {
   assertReady();
   return addDoc(collection(db, 'complaints'), { ...payload, status: 'open', created_at: serverTimestamp() });
