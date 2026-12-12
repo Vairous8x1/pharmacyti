@@ -8,7 +8,7 @@
 
 ## الخدمات المطلوبة
 
-أنشئ مشروع Firebase على خطة Spark المجانية، ثم فعّل Email/Password من Authentication. أنشئ Cloud Firestore في الوضع الإنتاجي، وفعّل Storage وCloud Messaging. الخدمة المجانية لها حدود استخدام؛ لا نضع بيانات وهمية لتجاوزها.
+أنشئ مشروع Firebase على خطة Spark المجانية، ثم فعّل Email/Password من Authentication وأنشئ Cloud Firestore في الوضع الإنتاجي. الرفع الدائم للصور يتم عبر Cloudinary Free باستخدام Upload preset غير موقّع باسم `pharmacyti_unsigned`؛ لا تحاول تفعيل Firebase Storage أو Cloud Functions ما دمت لا تريد إعداد فوترة. الخدمة المجانية لها حدود استخدام؛ لا نضع بيانات وهمية لتجاوزها.
 
 ## وضع الإعداد في المشروع
 
@@ -22,7 +22,7 @@ cd functions && npm install && cd ..
 npm run build
 firebase login
 firebase use YOUR_PROJECT_ID
-firebase deploy --only firestore:rules,firestore:indexes,storage,functions
+firebase deploy --only firestore:rules,firestore:indexes
 firebase deploy --only hosting
 ```
 
@@ -38,5 +38,4 @@ firebase deploy --only hosting
 - Project settings: `https://console.firebase.google.com/project/YOUR_PROJECT_ID/settings/general`
 - Authentication: `https://console.firebase.google.com/project/YOUR_PROJECT_ID/authentication`
 - Firestore: `https://console.firebase.google.com/project/YOUR_PROJECT_ID/firestore`
-- Storage: `https://console.firebase.google.com/project/YOUR_PROJECT_ID/storage`
-- Cloud Messaging: `https://console.firebase.google.com/project/YOUR_PROJECT_ID/settings/cloudmessaging`
+- Cloudinary Console: `https://console.cloudinary.com/`
